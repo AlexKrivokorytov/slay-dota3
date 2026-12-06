@@ -1,0 +1,91 @@
+import { createHash } from 'node:crypto';
+import mongoose from 'mongoose';
+import { expect, test } from '@playwright/test';
+import { issueCodeSchema } from '../../src/lib/api-contracts';
+import { AppSession, DiscordAccount, DiscordMember, DiscordVote, Nomination, PollSettings } from '../../src/lib/models';
+
+const databaseUri = 'mongodb://127.0.0.1:27019/dota3_browser_test?directConnection=true';
+const discordId = '32345678901234567';
+const choices: Record<string, string> = {};
+const origin = 'http://localhost:3101';
+const token = (role: string): string => `browser-test-${role}`;
+const cookie = (role: string): string => `dota3_session=${token(role)}`;
+
+test.beforeAll(async () => {
+  await mongoose.connect(databaseUri);
+  await mongoose.connection.dropDatabase();
+  // Recreate indexes after cleaning this dedicated local database.
+  await Promise.all([AppSession.createIndexes(), DiscordAccount.createIndexes(), DiscordMember.createIndexes(), DiscordVote.createIndexes(), Nomination.createIndexes(), PollSettings.createIndexes()]);
+  await DiscordAccount.create([{ discordId, userId: 'api-member' }, { discordId: '42345678901234567', userId: 'api-departed' }]);
+  await DiscordMember.create([{ discordId, nickname: 'API member', username: 'api', active: true }, { discordId: '42345678901234567', nickname: 'Departed', username: 'departed', active: false }]);
+  for (const role of ['member', 'departed', 'admin'] as const) {
+    await AppSession.create({ tokenHash: createHash('sha256').update(token(role)).digest('hex'), userId: role === 'member' ? 'api-member' : role === 'departed' ? 'api-departed' : 'api-admin', role: role === 'admin' ? 'admin' : 'member', expiresAt: new Date(Date.now() + 60_000 * 30) });
+  }
+  const nomination = await Nomination.create({ title: 'API test award', active: true, featuredIds: [discordId] });
+  choices[String(nomination._id)] = discordId;
+  await PollSettings.create({ singleton: 'main', opensAt: new Date(0), closesAt: new Date('2099-01-01') });
+});
+
+test.afterAll(async () => {
+  await mongoose.connection.dropDatabase();
+  await mongoose.disconnect();
+});
+
+test('redeems a bot-issued code and restores and submits a real browser ballot', async ({ request, page }) => {
+  const issued = await request.post('/api/public/discord/issue-code', {
+    headers: { authorization: 'Bearer playwright-only' },
+    data: { guildId: '72345678901234567', discordId: '82345678901234567', username: 'test-voter', nickname: 'Test voter', avatarUrl: null },
+  });
+  expect(issued.status()).toBe(200);
+  const { code } = issueCodeSchema.parse(await issued.json());
+  await page.goto('/auth#code=' + code);
+  await page.getByRole('button', { name: 'Войти и открыть голосование' }).click();
+  await page.getByRole('button', { name: 'API member', exact: true }).click();
+  await expect(page.getByText('Черновик сохранён')).toBeVisible();
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByText('Выбрано: API member')).toBeVisible();
+  await page.getByRole('button', { name: 'Проверить и отправить голос' }).click();
+  await page.getByRole('button', { name: 'Подтвердить и отправить', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Голос принят!' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Голос принят!' })).toBeVisible();
+});
+
+test('real sessions cannot cross API roles or access departed member data', async ({ request }) => {
+  const memberRoutes = ['/api/members', '/api/vote/state'];
+  for (const path of memberRoutes) {
+    for (const role of ['guest', 'admin', 'departed']) {
+      const response = await request.get(path, { headers: { cookie: cookie(role) } });
+      expect([401, 403]).toContain(response.status());
+      expect(response.headers()['cache-control']).toBe('private, no-store');
+    }
+  }
+  for (const role of ['guest', 'member', 'departed']) {
+    const response = await request.get('/api/admin', { headers: { cookie: cookie(role) } });
+    expect(response.status()).toBe(401);
+  }
+  const admin = await request.get('/api/admin', { headers: { cookie: cookie('admin') } });
+  expect(admin.status()).toBe(200);
+  expect(await admin.text()).not.toContain('choices');
+});
+
+test('real HTTP flow rejects invalid requests and commits a private ballot once', async ({ request }) => {
+  const headers = { cookie: cookie('member'), origin };
+  const forbidden = await request.put('/api/vote/draft', { headers: { ...headers, origin: 'https://evil.test' }, data: { choices, revision: 1 } });
+  expect(forbidden.status()).toBe(403);
+  const oversized = await request.put('/api/vote/draft', { headers, data: { padding: 'x'.repeat(17_000) } });
+  expect(oversized.status()).toBe(413);
+  const saved = await request.put('/api/vote/draft', { headers, data: { choices, revision: 1 } });
+  expect(saved.status()).toBe(200);
+  expect(await saved.json()).toEqual({ saved: true, revision: 1 });
+  const submitted = await request.post('/api/vote/submit', { headers, data: { choices } });
+  expect(submitted.status()).toBe(200);
+  expect(await submitted.json()).toEqual({ ok: true });
+  const duplicate = await request.post('/api/vote/submit', { headers, data: { choices } });
+  expect(duplicate.status()).toBe(409);
+  const state = await request.get('/api/vote/state', { headers });
+  const payload: unknown = await state.json();
+  expect(payload).toMatchObject({ draft: null, vote: { submittedAt: expect.any(String) } });
+  expect(JSON.stringify(payload)).not.toContain(discordId);
+});
