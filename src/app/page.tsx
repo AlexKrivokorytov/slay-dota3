@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { ArrowRight, CalendarDays, Gamepad2, LockKeyhole, Send, ShieldCheck } from 'lucide-react';
 import { getPublicPollSettings } from '@/lib/voting';
 import { getPollStatus } from '@/lib/domain';
@@ -10,6 +11,7 @@ import { PollSchedule } from '@/components/poll-schedule';
 const labels = { open: 'Голосование открыто', closed: 'Голосование закрыто', upcoming: 'Скоро начало', ended: 'Голосование завершено' };
 
 export default async function HomePage() {
+  await connection();
   const settings = await getPublicPollSettings().catch(() => null);
   const title = settings?.title ?? 'Игры года выбирает сообщество';
   const description = settings?.description ?? 'Лучшая игра, лучший сюжет, лучший мультиплеер — решать вам. Голосуйте за любимые игры этой зимой.';
