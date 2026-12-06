@@ -93,13 +93,16 @@ test('real HTTP flow rejects invalid requests and commits a private ballot once'
 
 test('keeps the selected time zone across a reload and navigation to the ballot', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Часовой пояс').selectOption('America/New_York');
-  await expect(page.getByText('Закрытие · America/New_York')).toBeVisible();
+  const timeZone = page.getByLabel('Часовой пояс');
+  await expect(timeZone.locator('option')).toHaveCount(24);
+  await expect(timeZone).toHaveValue('UTC');
+  await timeZone.selectOption({ label: 'UTC+5 · Ташкент' });
+  await expect(page.getByText('Закрытие · UTC+5')).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('Часовой пояс')).toHaveValue('America/New_York');
+  await expect(timeZone).toHaveValue('Etc/GMT-5');
   await page.getByRole('navigation').getByRole('link', { name: 'Голосование' }).click();
-  await expect(page.getByLabel('Часовой пояс')).toHaveValue('America/New_York');
-  await expect(page.getByText('Закрытие · America/New_York')).toBeVisible();
+  await expect(timeZone).toHaveValue('Etc/GMT-5');
+  await expect(page.getByText('Закрытие · UTC+5')).toBeVisible();
 });
 
 test('results stay private after the deadline until an administrator confirms publication', async ({ request, page, context }) => {

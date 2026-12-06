@@ -1,3 +1,31 @@
+const cityExamples: Partial<Record<number, string>> = {
+  [-5]: 'Нью-Йорк зимой',
+  0: 'Лондон зимой',
+  2: 'Киев зимой',
+  3: 'Москва, Минск',
+  4: 'Дубай',
+  5: 'Ташкент',
+};
+
+export const fixedPollZones = Array.from({ length: 24 }, (_, index) => {
+  const hours = index - 11;
+  const label = `UTC${hours < 0 ? '−' : '+'}${Math.abs(hours)}`;
+  const example = cityExamples[hours];
+  // The IANA Etc/GMT identifiers use the opposite sign.
+  const zone = hours === 0 ? 'UTC' : `Etc/GMT${hours > 0 ? '-' : '+'}${Math.abs(hours)}`;
+  return {
+    zone,
+    label,
+    optionLabel: example ? `${label} · ${example}` : label,
+  };
+});
+
+export const pollZoneLabels = new Map(fixedPollZones.map(({ zone, label }) => [zone, label]));
+
+export function pollZonePreference(saved: string | null) {
+  return saved && pollZoneLabels.has(saved) ? saved : 'UTC';
+}
+
 export function isTimeZone(zone: string | null | undefined): zone is string {
   if (!zone || !/^[A-Za-z][A-Za-z0-9_+/-]{0,99}$/.test(zone)) return false;
   try {
