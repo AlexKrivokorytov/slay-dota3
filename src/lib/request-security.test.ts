@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RequestSecurityError, assertSameOrigin, createEnforceRateLimit, createRateLimitUpdatePipeline, getClientIp, readLimitedJson } from './request-security';
 
 describe('request security', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('raises a 429 error when a named action exceeds its limit', async () => {
     const key = `test:${Math.random()}`;
     let count = 0;
@@ -23,6 +25,7 @@ describe('request security', () => {
   });
 
   it('uses only an explicitly configured trusted proxy header', () => {
+    vi.stubEnv('TRUSTED_PROXY_HEADER', undefined);
     const request = new Request('https://vote.example', { headers: { 'cf-connecting-ip': '203.0.113.4', 'x-forwarded-for': '198.51.100.2, 10.0.0.2' } });
     expect(getClientIp(request)).toBe('unknown');
     expect(getClientIp(request, { header: 'cf-connecting-ip' })).toBe('203.0.113.4');

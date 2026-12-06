@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      TRUSTED_PROXY_HEADER: cf-connecting-ip
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v7
@@ -27,4 +26,6 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+        env:
+          TRUSTED_PROXY_HEADER: cf-connecting-ip
       - run: npx tsc --noEmit --incremental false
