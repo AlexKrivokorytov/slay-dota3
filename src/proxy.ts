@@ -16,6 +16,7 @@ export function proxy(request: NextRequest) {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('Content-Security-Policy', policy);
+  if (request.nextUrl.pathname.startsWith('/admin/results')) response.headers.set('Cache-Control', 'private, no-store');
   return response;
 }
 

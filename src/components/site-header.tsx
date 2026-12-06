@@ -33,6 +33,7 @@ export function SiteHeader() {
       <nav aria-label="Основная навигация">
         <Link href="/">Главная</Link>
         <Link href="/vote">Голосование</Link>
+        <Link href="/results" prefetch={false}>Результаты</Link>
       </nav>
       {user ? <div className="header-user"><span>{user.nickname}</span><button className="icon-button" onClick={logout} aria-label="Выйти" title="Выйти"><LogOut size={17} /></button></div> : <Link className="login-link" href="/auth"><UserRound size={16} />Войти</Link>}
     </div>

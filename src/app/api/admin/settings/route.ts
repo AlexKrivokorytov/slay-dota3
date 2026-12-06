@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { createAdminMutationGuard } from '@/lib/mutation-guard';
 import { connectToDatabase } from '@/lib/db';
 import { PollSettings } from '@/lib/models';
 import { jsonError, readJson } from '@/lib/http';
 import { invalidatePublicBallot } from '@/lib/voting';
+import { assertPollEditable, lockPoll } from '@/lib/poll-lock';
 
 const dateSchema = z.string().datetime().nullable();
 const schema = z.object({
@@ -23,7 +25,10 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Дата закрытия должна быть позже даты открытия.' }, { status: 400 });
     }
     await connectToDatabase();
-    await PollSettings.findOneAndUpdate({ singleton: 'main' }, { $set: parsed.data, $setOnInsert: { singleton: 'main' } }, { upsert: true, new: true, runValidators: true });
+    await mongoose.connection.transaction(async (session) => {
+      assertPollEditable(await lockPoll(session, true));
+      await PollSettings.updateOne({ singleton: 'main' }, { $set: parsed.data }, { runValidators: true, session });
+    });
     invalidatePublicBallot();
     return NextResponse.json({ ok: true });
   } catch (error) {

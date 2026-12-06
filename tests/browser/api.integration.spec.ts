@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import { expect, test } from '@playwright/test';
 import { issueCodeSchema } from '../../src/lib/api-contracts';
-import { AppSession, DiscordAccount, DiscordMember, DiscordVote, Nomination, PollSettings } from '../../src/lib/models';
+import { adminResultsSchema } from '../../src/lib/results-contract';
+import { AppSession, DiscordAccount, DiscordMember, DiscordVote, Nomination, PollSettings, VoteDraft } from '../../src/lib/models';
 
 const databaseUri = 'mongodb://127.0.0.1:27019/dota3_browser_test?directConnection=true';
 const discordId = '32345678901234567';
@@ -88,4 +89,74 @@ test('real HTTP flow rejects invalid requests and commits a private ballot once'
   const payload: unknown = await state.json();
   expect(payload).toMatchObject({ draft: null, vote: { submittedAt: expect.any(String) } });
   expect(JSON.stringify(payload)).not.toContain(discordId);
+});
+
+test('keeps the selected time zone across a reload and navigation to the ballot', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Часовой пояс').selectOption('America/New_York');
+  await expect(page.getByText('Закрытие · America/New_York')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Часовой пояс')).toHaveValue('America/New_York');
+  await page.getByRole('navigation').getByRole('link', { name: 'Голосование' }).click();
+  await expect(page.getByLabel('Часовой пояс')).toHaveValue('America/New_York');
+  await expect(page.getByText('Закрытие · America/New_York')).toBeVisible();
+});
+
+test('results stay private after the deadline until an administrator confirms publication', async ({ request, page, context }) => {
+  const headers = { origin, cookie: cookie('admin') };
+  const publishPath = '/api/admin/results/publish';
+  const dummyVersion = { version: 'a'.repeat(64) };
+  expect((await request.post(publishPath, { headers, data: dummyVersion })).status()).toBe(409);
+  const nominationId = Object.keys(choices)[0];
+  if (!nominationId) throw new Error('Missing fixture nomination');
+  await DiscordVote.create({
+    userId: 'results-fixture', choices: { [nominationId]: '42345678901234567' }, submittedAt: new Date(1),
+  });
+  await VoteDraft.create({
+    userId: 'results-draft-fixture', choices: { [nominationId]: '42345678901234567' }, revision: 1,
+  });
+  await PollSettings.updateOne({ singleton: 'main' }, { closesAt: new Date() });
+  const hidden = await request.get('/api/results');
+  expect(hidden.headers()['cache-control']).toContain('no-store');
+  expect(await hidden.json()).toEqual({ status: 'ended' });
+  for (const role of ['guest', 'member', 'departed']) {
+    const roleHeaders = { origin, cookie: cookie(role) };
+    const preview = await request.get('/api/admin/results', { headers: roleHeaders });
+    expect(preview.status()).toBe(401);
+    expect(preview.headers()['cache-control']).toBe('private, no-store');
+    expect((await request.post(publishPath, { headers: roleHeaders, data: dummyVersion })).status()).toBe(401);
+  }
+  expect((await request.post(publishPath, { headers: { ...headers, origin: 'https://other.test' }, data: dummyVersion })).status()).toBe(403);
+  expect((await request.post(publishPath, { headers: { cookie: cookie('admin') }, data: dummyVersion })).status()).toBe(403);
+  expect((await request.post(publishPath, { headers, data: { version: 'a'.repeat(600) } })).status()).toBe(413);
+  const preview = adminResultsSchema.parse(await (await request.get('/api/admin/results', { headers })).json());
+  if (preview.status !== 'preview') throw new Error('Expected preview');
+  expect(JSON.stringify(preview)).not.toContain('results-fixture');
+  expect(preview.nominations[0]?.candidates).toContainEqual({ rank: expect.any(Number), nickname: 'Departed', avatarUrl: null, votes: 1 });
+  await page.goto('/admin/results/stream');
+  await expect(page).toHaveURL(/\/admin$/);
+  await context.addCookies([{ name: 'dota3_session', value: token('admin'), url: origin }]);
+  await page.goto('/admin/results/stream');
+  await expect(page.getByRole('heading', { name: 'API test award' })).toBeVisible();
+  await expect(page.getByText('Голосов:')).toHaveCount(0);
+  await page.goto('/admin/results');
+  await expect(page.getByText('Голосов: 1')).toBeVisible();
+  await page.getByRole('button', { name: 'Опубликовать на сайте' }).click();
+  expect(await (await request.get('/api/results')).json()).toEqual({ status: 'ended' });
+  await page.getByRole('button', { name: 'Подтвердить публикацию' }).click();
+  await expect(page.getByRole('link', { name: 'Открыть опубликованные итоги' })).toBeVisible();
+  const published = await request.get('/api/results');
+  const publicPayload: unknown = await published.json();
+  expect(publicPayload).toMatchObject({ status: 'published' });
+  expect(JSON.stringify(publicPayload)).not.toMatch(/votes|choices|results-fixture/);
+  expect((await request.put('/api/admin/settings', { headers, data: { title: 'Reopen poll', description: '', opensAt: null, closesAt: null } })).status()).toBe(409);
+  expect((await request.post('/api/admin/nominations', { headers, data: {
+    id: nominationId, title: 'Rename published category', active: true, sortOrder: 0,
+    featuredIds: ['12345678901234567', '22345678901234567', discordId, '42345678901234567', '52345678901234567'],
+  } })).status()).toBe(409);
+  await context.clearCookies();
+  await page.goto('/results');
+  await expect(page.getByRole('heading', { name: 'API test award' })).toBeVisible();
+  await expect(page.getByText('Departed', { exact: true })).toBeVisible();
+  await expect(page.getByText('Голосов:')).toHaveCount(0);
 });

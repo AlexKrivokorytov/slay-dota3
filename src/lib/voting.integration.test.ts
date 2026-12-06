@@ -1,7 +1,11 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import mongoose from 'mongoose';
 import { DiscordAccount, DiscordMember, DiscordVote, Nomination, PollSettings, VoteDraft } from './models';
 import { createVotingService, MongoVotingRepository } from './voting-repository';
+import { getAdminResults, getPublicResults, publishResults } from './results';
+import { VotingService } from './voting-service';
+
+vi.mock('server-only', () => ({}));
 
 // Never load the application's .env or use an arbitrary Atlas URI for these tests.
 const uri = process.env.TEST_MONGODB_URI;
@@ -49,6 +53,23 @@ describe.skipIf(!uri)('MongoDB voting transactions', () => {
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(await DiscordVote.countDocuments({ userId })).toBe(1);
   });
+
+  it('accepts a burst of 50 distinct ballots and counts each once', async () => {
+    const accounts = Array.from({ length: 49 }, (_, index) => ({
+      userId: `burst-${index}`,
+      discordId: `2${String(index).padStart(16, '0')}`,
+    }));
+    await DiscordAccount.insertMany(accounts);
+    const voters = [userId, ...accounts.map((account) => account.userId)];
+    await Promise.all(voters.map((voter) => service.submit(voter, { [nominationId]: memberId })));
+    expect(await DiscordVote.countDocuments()).toBe(50);
+
+    const deadline = new Date();
+    await PollSettings.updateOne({ singleton: 'main' }, { closesAt: deadline });
+    const preview = await getAdminResults(() => deadline);
+    if (preview.status !== 'preview') throw new Error('Expected admin preview');
+    expect(preview.nominations[0]?.candidates[0]?.votes).toBe(50);
+  }, 30_000);
   it('rolls back both vote insertion and draft deletion on failure', async () => {
     const choices = { [nominationId]: memberId };
     await service.saveDraft(userId, choices, 1);
@@ -61,5 +82,51 @@ describe.skipIf(!uri)('MongoDB voting transactions', () => {
     })).rejects.toThrow('rollback');
     expect(await DiscordVote.countDocuments({ userId })).toBe(0);
     expect(await VoteDraft.countDocuments({ userId })).toBe(1);
+  });
+
+  it('keeps accepted ballots private until publication and freezes the published snapshot', async () => {
+    await service.submit(userId, { [nominationId]: memberId });
+    await DiscordMember.updateOne({ discordId: memberId }, { active: false });
+    const closed = new Date();
+    await PollSettings.updateOne({ singleton: 'main' }, { closesAt: new Date(closed.getTime() + 1_000) });
+    const afterClose = () => new Date(closed.getTime() + 2_000);
+    expect(await getPublicResults(afterClose)).toEqual({ status: 'ended' });
+    const preview = await getAdminResults(afterClose);
+    if (preview.status !== 'preview') throw new Error('Expected admin preview');
+    expect(preview.nominations[0]?.candidates).toEqual([{ rank: 1, nickname: 'Test', avatarUrl: null, votes: 1 }]);
+    const before = await PollSettings.findOne({ singleton: 'main' }).lean();
+    await expect(publishResults('a'.repeat(64), afterClose)).rejects.toMatchObject({ status: 409 });
+    expect((await PollSettings.findOne({ singleton: 'main' }).lean())?.writeRevision).toBe(before?.writeRevision);
+    const [first, second] = await Promise.all([publishResults(preview.version, afterClose), publishResults(preview.version, afterClose)]);
+    expect(second).toEqual(first);
+    await DiscordMember.updateOne({ discordId: memberId }, { nickname: 'Renamed' });
+    expect(await getPublicResults(afterClose)).toEqual(first);
+    expect(first.nominations[0]?.candidates).toEqual([{ rank: 1, nickname: 'Test', avatarUrl: null }]);
+    expect(JSON.stringify(first)).not.toContain(userId);
+  });
+
+  it('publishes the accepted final ballot or rejects a submission racing a sealed result', async () => {
+    const deadline = new Date('2026-12-26T18:00:00Z');
+    await PollSettings.updateOne({ singleton: 'main' }, { closesAt: deadline });
+    const afterClose = () => deadline;
+    const preview = await getAdminResults(afterClose);
+    if (preview.status !== 'preview') throw new Error('Expected admin preview');
+    const lateVoter = new VotingService(new MongoVotingRepository(), () => new Date(deadline.getTime() - 1));
+    const [submission, publication] = await Promise.allSettled([
+      lateVoter.submit(userId, { [nominationId]: memberId }),
+      publishResults(preview.version, afterClose),
+    ]);
+    if (submission.status === 'fulfilled') {
+      expect(publication.status).toBe('rejected');
+      const current = await getAdminResults(afterClose);
+      if (current.status !== 'preview') throw new Error('Expected updated preview');
+      expect(current.nominations[0]?.candidates[0]?.votes).toBe(1);
+      await publishResults(current.version, afterClose);
+    } else {
+      expect(submission.reason).toMatchObject({ status: 403 });
+      expect(publication.status).toBe('fulfilled');
+      expect(await DiscordVote.countDocuments()).toBe(0);
+    }
+    expect((await getPublicResults(afterClose)).status).toBe('published');
   });
 });

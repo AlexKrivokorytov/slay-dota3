@@ -39,8 +39,8 @@ export class VotingService {
   submit(userId: string, choices: BallotChoices): Promise<void> {
     return this.repository.transaction(async (transaction) => {
       await this.lock(transaction, userId);
-      const now = this.clock();
       const poll = await transaction.poll();
+      const now = this.clock();
       if (!poll || getPollStatus(poll, now) !== 'open') throw new HttpError(403, 'Голосование сейчас закрыто.');
       const nominations = await transaction.nominationIds();
       const members = await transaction.activeMemberIds(Object.values(choices));

@@ -6,6 +6,7 @@ import { AdminNominationSection, blankNomination, type NominationDraft } from '.
 import { AdminSettingsForm } from './admin-settings-form';
 import { useEffect, useMemo, useState } from 'react';
 import { LogOut, Snowflake } from 'lucide-react';
+import Link from 'next/link';
 
 
 const statuses: Record<string, string> = { approved: 'Одобрено', rejected: 'Отклонено' };
@@ -100,6 +101,7 @@ export function AdminDashboard() {
   return <div className="page-wrap">
     <div className="form-row"><div><p className="section-kicker">VOTE / WINTER</p><h1 className="page-title">Админ-панель</h1></div><button className="button button-quiet" onClick={() => void logout()}><LogOut size={16} /> Выйти</button></div>
     {message && <p role="status" className="success-text" style={{ marginTop: 18 }}>{message}</p>}
+    <Link href="/admin/results" className="button button-secondary" prefetch={false}>Результаты голосования</Link>
     <AdminSettingsForm settings={settings} setSettings={setSettings} busy={busy} saveSettings={saveSettings} />
 
     <AdminNominationSection data={data} draft={draft} setDraft={setDraft} busy={busy} memberQuery={memberQuery} setMemberQuery={setMemberQuery} filteredMembers={filteredMembers} saveNomination={saveNomination} />

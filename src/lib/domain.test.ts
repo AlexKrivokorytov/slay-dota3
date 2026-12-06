@@ -8,6 +8,7 @@ describe('poll domain rules', () => {
     expect(getPollStatus(poll, new Date('2026-11-08T16:59:59.000Z'))).toBe('upcoming');
     expect(getPollStatus(poll, new Date('2026-11-09T10:00:00.000Z'))).toBe('open');
     expect(getPollStatus(poll, new Date('2026-11-10T20:00:01.000Z'))).toBe('ended');
+    expect(getPollStatus(poll, new Date(poll.closesAt))).toBe('ended');
   });
 
   it('requires exactly one active member choice for every active nomination', () => {

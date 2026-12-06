@@ -1,5 +1,6 @@
 import mongoose, { type ClientSession } from 'mongoose';
-import { DiscordAccount, DiscordMember, DiscordVote, Nomination, PollSettings, VoteDraft } from './models';
+import { DiscordAccount, DiscordMember, DiscordVote, Nomination, VoteDraft } from './models';
+import { lockPoll } from './poll-lock';
 import { connectToDatabase } from './db';
 import type { BallotChoices } from './ballot-schema';
 import { HttpError } from './auth';
@@ -27,7 +28,8 @@ class MongoVotingTransaction implements VotingTransaction {
   }
 
   async poll() {
-    return PollSettings.findOne({ singleton: 'main' }).select('opensAt closesAt').session(this.session).lean();
+    const poll = await lockPoll(this.session);
+    return poll?.publishedResults == null ? poll : null;
   }
 
   async nominationIds(): Promise<string[]> {

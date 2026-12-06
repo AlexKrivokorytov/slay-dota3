@@ -23,9 +23,9 @@ export function getPollStatus(window: PollWindow, now = new Date()): PollStatus 
   const closesAt = new Date(window.closesAt).getTime();
   const timestamp = now.getTime();
 
-  if (!Number.isFinite(opensAt) || !Number.isFinite(closesAt) || closesAt < opensAt) return 'closed';
+  if (!Number.isFinite(opensAt) || !Number.isFinite(closesAt) || closesAt <= opensAt) return 'closed';
   if (timestamp < opensAt) return 'upcoming';
-  if (timestamp > closesAt) return 'ended';
+  if (timestamp >= closesAt) return 'ended';
   return 'open';
 }
 

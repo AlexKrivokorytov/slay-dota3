@@ -9,7 +9,7 @@ type NominationDoc = { title: string; description: string; featuredIds: string[]
 type DraftDoc = { userId: string; choices: Map<string, string>; revision: number; updatedAt: Date };
 type VoteDoc = { userId: string; choices: Map<string, string>; submittedAt: Date };
 type SuggestionDoc = { userId: string; title: string; description: string; status: 'pending' | 'approved' | 'rejected'; createdAt?: Date; updatedAt?: Date };
-type PollSettingsDoc = { singleton: string; title: string; description: string; opensAt: Date | null; closesAt: Date | null; createdAt?: Date; updatedAt?: Date };
+type PollSettingsDoc = { singleton: string; title: string; description: string; opensAt: Date | null; closesAt: Date | null; writeRevision?: number; publishedResults?: unknown; createdAt?: Date; updatedAt?: Date };
 type RateLimitBucketDoc = { key: string; count: number; resetsAt: Date; expiresAt: Date };
 
 const discordMemberSchema = new Schema<MemberDoc>({
@@ -77,6 +77,8 @@ const pollSettingsSchema = new Schema<PollSettingsDoc>({
   description: { type: String, default: 'Лучшая игра, лучший сюжет, лучший мультиплеер — решать вам. Голосуйте за любимые игры этой зимой.' },
   opensAt: { type: Date, default: null },
   closesAt: { type: Date, default: null },
+  writeRevision: { type: Number, default: 0 },
+  publishedResults: { type: Schema.Types.Mixed, select: false },
 }, { timestamps: true, versionKey: false });
 
 const rateLimitBucketSchema = new Schema<RateLimitBucketDoc>({

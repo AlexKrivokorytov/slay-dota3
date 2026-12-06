@@ -20,6 +20,12 @@ Scope: local source review, unit/API tests, real local MongoDB replica-set integ
 - Request limits do not replace hosting protection against connection floods and slow clients. No infrastructure-level DDoS protection is claimed.
 - Real Discord commands, membership events and production Atlas permissions require a deployment smoke test. Browser UI scenarios stub API data; HTTP integration scenarios use real Next.js routes and sessions against a dedicated local database. Transaction tests use an isolated local replica set.
 
+## Publishing results
+
+- The admin preview and stream require an administrator session. Publishing requires the admin mutation guard, a bounded JSON body and the version from the preview after the deadline.
+- Vote submission, changes to the poll window or nominations, and publishing serialize through the same MongoDB settings document. A stale preview conflicts and leaves the poll unpublished. A successful publication stores a snapshot and locks the poll window and nominations.
+- Before publication the public route returns only a status. After publication its response schema removes raw counts and contains no voter identity or ballot data. The stream presentation also omits counts. The public route avoids serving a cached pre-publication status.
+
 ## Verification and rollback
 
 The release check exercises a browser login with a code issued by the real private API using test bot credentials. It clears browser storage before restoring the MongoDB draft, submits the ballot and reloads the receipt. Discord Gateway connectivity and the hosting provider's client-IP header still require verification on the deployed services. Bot command-registration failures log a fixed code and leave roster reconciliation running.

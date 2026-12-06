@@ -7,6 +7,7 @@ import { NominationStep } from './nomination-step';
 import { useVoting } from './use-voting';
 import { BallotProgress, VoteConfirmation } from './voting-panels';
 import { voteCopy } from './voting-copy';
+import { PollSchedule } from './poll-schedule';
 
 const statusLabels = { upcoming: 'Голосование ещё не началось', open: 'Голосование открыто', ended: 'Голосование завершено', closed: 'Голосование закрыто' };
 
@@ -22,6 +23,7 @@ export function VotingPage() {
     <p className="section-kicker">Голос сообщества</p>
     <h1 className="page-title">{ballot.settings?.title ?? 'Голосование'}</h1>
     <p className="page-lede">{ballot.settings?.description}</p>
+    <PollSchedule opensAt={ballot.settings?.opensAt ?? null} closesAt={ballot.settings?.closesAt ?? null} />
     {conflict && <button className="button button-secondary" onClick={() => void loadServerCopy()}>Загрузить серверную копию</button>}
     <div className="form-row muted small"><span>{statusLabels[ballot.status]}</span><span role="status" aria-live="polite">{saveLabel}</span></div>
     {!user ? <section className="panel text-center"><Snowflake size={30} color="var(--cyan)" style={{ margin: '0 auto 14px' }} /><h2>Войдите через Discord</h2><p className="muted">Голосовать могут участники сервера сообщества.</p><Link className="button" href="/auth">Войти по коду Discord</Link></section> : voteSent ? <section className="panel text-center"><Check size={34} color="var(--green)" style={{ margin: '0 auto 10px' }} /><h2>Голос принят!</h2><p className="muted">{message || 'Спасибо за участие.'}</p></section> : <>

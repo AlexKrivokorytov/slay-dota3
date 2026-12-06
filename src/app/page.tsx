@@ -4,15 +4,12 @@ import { ArrowRight, CalendarDays, Gamepad2, LockKeyhole, Send, ShieldCheck } fr
 import { getPublicBallot } from '@/lib/voting';
 import { Countdown } from '@/components/countdown';
 import { ParallaxHero } from '@/components/parallax-hero';
+import { PollSchedule } from '@/components/poll-schedule';
 
 export const revalidate = 60;
 
 const labels = { open: 'Голосование открыто', closed: 'Голосование закрыто', upcoming: 'Скоро начало', ended: 'Голосование завершено' };
 type Status = keyof typeof labels;
-
-function dateLabel(date: Date | string | null | undefined) {
-  return date ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Kyiv' }).format(new Date(date)) : 'Дата не назначена';
-}
 
 export default async function HomePage() {
   let title = 'Игры года выбирает сообщество';
@@ -57,10 +54,7 @@ export default async function HomePage() {
         <span className="muted small">{labels[status]}</span>
       </div>
       {description && <p className="page-lede">{description}</p>}
-      <div className="schedule">
-        <div className="schedule-item"><CalendarDays /><div><small>Открытие · Киев</small><strong>{dateLabel(opensAt)}</strong></div></div>
-        <div className="schedule-item"><CalendarDays /><div><small>Закрытие · Киев</small><strong>{dateLabel(closesAt)}</strong></div></div>
-      </div>
+      <PollSchedule opensAt={opensAt?.toISOString() ?? null} closesAt={closesAt?.toISOString() ?? null} />
       <div className="information-grid">
         <article className="info-card"><ShieldCheck color="var(--cyan)" /><h3>Участие с Discord</h3><p>Голосовать могут участники сервера сообщества.</p></article>
         <article className="info-card"><CalendarDays color="var(--cyan)" /><h3>Время имеет значение</h3><p>Сроки начала и завершения задаёт администратор.</p></article>
