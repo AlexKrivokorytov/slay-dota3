@@ -3,23 +3,28 @@ import { connectToDatabase } from '@/lib/db';
 import { getPollStatus } from '@/lib/domain';
 import { AsyncTtlCache } from '@/lib/async-ttl-cache';
 
-async function loadPublicBallot() {
+const publicCacheTtlMs = 10_000;
+
+async function loadPublicPollSettings() {
   await connectToDatabase();
-  const settings = await PollSettings.findOne({ singleton: 'main' }).lean();
-  const nominations = await Nomination.find({ active: true }).sort({ sortOrder: 1, createdAt: 1 }).lean();
+  const settings = await PollSettings.findOne({ singleton: 'main' }).select('title description opensAt closesAt -_id').lean();
+  return settings ? {
+    title: settings.title,
+    description: settings.description,
+    opensAt: settings.opensAt,
+    closesAt: settings.closesAt,
+  } : null;
+}
+
+async function loadPublicCandidates() {
+  await connectToDatabase();
+  const nominations = await Nomination.find({ active: true }).select('title description featuredIds').sort({ sortOrder: 1, createdAt: 1 }).lean();
   const featuredIds = [...new Set(nominations.flatMap((nomination) => nomination.featuredIds))];
   const members = featuredIds.length
-    ? await DiscordMember.find({ discordId: { $in: featuredIds }, active: true }).select('discordId nickname username avatarUrl').lean()
+    ? await DiscordMember.find({ discordId: { $in: featuredIds }, active: true }).select('discordId nickname username avatarUrl -_id').lean()
     : [];
 
   return {
-    settings: settings ? {
-      title: settings.title,
-      description: settings.description,
-      opensAt: settings.opensAt,
-      closesAt: settings.closesAt,
-    } : null,
-    status: settings ? getPollStatus({ opensAt: settings.opensAt, closesAt: settings.closesAt }) : 'closed',
     nominations: nominations.map((nomination) => ({
       id: String(nomination._id),
       title: nomination.title,
@@ -30,14 +35,27 @@ async function loadPublicBallot() {
   };
 }
 
-const publicBallotCache = new AsyncTtlCache<Awaited<ReturnType<typeof loadPublicBallot>>>();
+const publicSettingsCache = new AsyncTtlCache<Awaited<ReturnType<typeof loadPublicPollSettings>>>();
+const publicCandidatesCache = new AsyncTtlCache<Awaited<ReturnType<typeof loadPublicCandidates>>>();
 
-export function getPublicBallot() {
-  return publicBallotCache.get(loadPublicBallot, 10_000);
+export function getPublicPollSettings() {
+  return publicSettingsCache.get(loadPublicPollSettings, publicCacheTtlMs);
+}
+
+export async function getPublicBallot(clock = () => new Date()) {
+  const [settings, candidates] = await Promise.all([
+    getPublicPollSettings(),
+    publicCandidatesCache.get(loadPublicCandidates, publicCacheTtlMs),
+  ]);
+  return { settings, status: settings ? getPollStatus(settings, clock()) : 'closed' as const, ...candidates };
 }
 
 export function invalidatePublicBallot() {
-  publicBallotCache.invalidate();
+  publicCandidatesCache.invalidate();
+}
+
+export function invalidatePublicPollSettings() {
+  publicSettingsCache.invalidate();
 }
 
 export { saveDraft, validateAndCreateVote } from './voting-actions';

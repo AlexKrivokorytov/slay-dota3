@@ -39,4 +39,24 @@ describe('AsyncTtlCache', () => {
     cache.invalidate();
     expect(await cache.get(async () => 2, 1_000, 1)).toBe(2);
   });
+
+  it('does not refill the cache from a read started before invalidation', async () => {
+    const cache = new AsyncTtlCache<number>();
+    let finishOld: (result: number) => void = () => undefined;
+    const old = cache.get(() => new Promise((resolve) => { finishOld = resolve; }), 1_000, 0);
+    await Promise.resolve();
+    cache.invalidate();
+    const fresh = cache.get(async () => 2, 1_000, 1);
+    finishOld(1);
+    await expect(old).resolves.toBe(1);
+    await expect(fresh).resolves.toBe(2);
+    await expect(cache.get(async () => 3, 1_000, 2)).resolves.toBe(2);
+  });
+
+  it('does not fall back to an explicitly invalidated snapshot', async () => {
+    const cache = new AsyncTtlCache<number>();
+    await cache.get(async () => 1, 1_000, 0);
+    cache.invalidate();
+    await expect(cache.get(async () => { throw new Error('unavailable'); }, 1_000, 3)).rejects.toThrow('unavailable');
+  });
 });

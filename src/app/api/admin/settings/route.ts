@@ -5,7 +5,7 @@ import { createAdminMutationGuard } from '@/lib/mutation-guard';
 import { connectToDatabase } from '@/lib/db';
 import { PollSettings } from '@/lib/models';
 import { jsonError, readJson } from '@/lib/http';
-import { invalidatePublicBallot } from '@/lib/voting';
+import { invalidatePublicPollSettings } from '@/lib/voting';
 import { assertPollEditable, lockPoll } from '@/lib/poll-lock';
 
 const dateSchema = z.string().datetime().nullable();
@@ -29,7 +29,7 @@ export async function PUT(request: Request) {
       assertPollEditable(await lockPoll(session, true));
       await PollSettings.updateOne({ singleton: 'main' }, { $set: parsed.data }, { runValidators: true, session });
     });
-    invalidatePublicBallot();
+    invalidatePublicPollSettings();
     return NextResponse.json({ ok: true });
   } catch (error) {
     return jsonError(error);

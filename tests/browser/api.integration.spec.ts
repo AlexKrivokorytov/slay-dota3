@@ -91,18 +91,31 @@ test('real HTTP flow rejects invalid requests and commits a private ballot once'
   expect(JSON.stringify(payload)).not.toContain(discordId);
 });
 
-test('keeps the selected time zone across a reload and navigation to the ballot', async ({ page }) => {
-  await page.goto('/');
-  const timeZone = page.getByLabel('Часовой пояс');
-  await expect(timeZone.locator('option')).toHaveCount(24);
-  await expect(timeZone).toHaveValue('UTC');
-  await timeZone.selectOption({ label: 'UTC+5 · Ташкент' });
-  await expect(page.getByText('Закрытие · UTC+5')).toBeVisible();
-  await page.reload();
-  await expect(timeZone).toHaveValue('Etc/GMT-5');
-  await page.getByRole('navigation').getByRole('link', { name: 'Голосование' }).click();
-  await expect(timeZone).toHaveValue('Etc/GMT-5');
-  await expect(page.getByText('Закрытие · UTC+5')).toBeVisible();
+test('keeps a fixed time zone and returns to device time with its fractional offset', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: origin, timezoneId: 'Asia/Kolkata', viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  try {
+    await page.goto('/');
+    const timeZone = page.getByLabel('Часовой пояс');
+    const localTime = page.getByRole('region', { name: 'Расписание голосования' }).getByText(/05:30/).first();
+    await expect(timeZone.locator('option')).toHaveCount(25);
+    await expect(timeZone).toHaveValue('auto');
+    await expect(localTime).toBeVisible();
+    await timeZone.selectOption({ label: 'UTC+5 · Ташкент' });
+    await expect(page.getByText('Закрытие · UTC+5')).toBeVisible();
+    await page.reload();
+    await expect(timeZone).toHaveValue('Etc/GMT-5');
+    await page.getByRole('navigation').getByRole('link', { name: 'Голосование' }).click();
+    await expect(timeZone).toHaveValue('Etc/GMT-5');
+    await expect(page.getByText('Закрытие · UTC+5')).toBeVisible();
+    await timeZone.selectOption('auto');
+    await page.reload();
+    await expect(timeZone).toHaveValue('auto');
+    await expect(localTime).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  } finally {
+    await context.close();
+  }
 });
 
 test('results stay private after the deadline until an administrator confirms publication', async ({ request, page, context }) => {

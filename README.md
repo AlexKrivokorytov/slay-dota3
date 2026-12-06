@@ -28,7 +28,10 @@ Copy-Item .env.example .env.local
 npm test
 npm run lint
 npx tsc --noEmit
+npm run build
 ```
+
+GitHub Actions запускает линтер, unit-тесты, сборку сайта и TypeScript для pull request и коммитов в `main`.
 
 Для тестов транзакций и браузера используй отдельный локальный MongoDB replica set. Тестовые базы очищаются при запуске или завершении сценариев.
 

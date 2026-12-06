@@ -1,32 +1,21 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, CalendarDays, Gamepad2, LockKeyhole, Send, ShieldCheck } from 'lucide-react';
-import { getPublicBallot } from '@/lib/voting';
+import { getPublicPollSettings } from '@/lib/voting';
+import { getPollStatus } from '@/lib/domain';
 import { Countdown } from '@/components/countdown';
 import { ParallaxHero } from '@/components/parallax-hero';
 import { PollSchedule } from '@/components/poll-schedule';
 
-export const revalidate = 60;
-
 const labels = { open: 'Голосование открыто', closed: 'Голосование закрыто', upcoming: 'Скоро начало', ended: 'Голосование завершено' };
-type Status = keyof typeof labels;
 
 export default async function HomePage() {
-  let title = 'Игры года выбирает сообщество';
-  let description = 'Лучшая игра, лучший сюжет, лучший мультиплеер — решать вам. Голосуйте за любимые игры этой зимой.';
-  let opensAt: Date | null = null;
-  let closesAt: Date | null = null;
-  let status: Status = 'closed';
-  try {
-    const ballot = await getPublicBallot();
-    title = ballot.settings?.title ?? title;
-    description = ballot.settings?.description ?? description;
-    opensAt = ballot.settings?.opensAt ?? null;
-    closesAt = ballot.settings?.closesAt ?? null;
-    status = ballot.status;
-  } catch {
-    // Keep the landing page available before Atlas has been configured.
-  }
+  const settings = await getPublicPollSettings().catch(() => null);
+  const title = settings?.title ?? 'Игры года выбирает сообщество';
+  const description = settings?.description ?? 'Лучшая игра, лучший сюжет, лучший мультиплеер — решать вам. Голосуйте за любимые игры этой зимой.';
+  const opensAt = settings?.opensAt;
+  const closesAt = settings?.closesAt;
+  const status = settings ? getPollStatus(settings) : 'closed';
 
   return <>
     <ParallaxHero className="winter-hero">

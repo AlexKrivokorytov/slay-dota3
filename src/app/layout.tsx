@@ -1,11 +1,7 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import './globals.css';
-import '@fontsource/rubik/400.css';
-import '@fontsource/rubik/500.css';
-import '@fontsource/rubik/600.css';
-import '@fontsource/rubik/700.css';
-import '@fontsource/russo-one/400.css';
+import './fonts.css';
 import { SiteHeader } from '@/components/site-header';
 
 export const metadata: Metadata = {

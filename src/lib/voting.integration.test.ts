@@ -4,6 +4,7 @@ import { DiscordAccount, DiscordMember, DiscordVote, Nomination, PollSettings, V
 import { createVotingService, MongoVotingRepository } from './voting-repository';
 import { getAdminResults, getPublicResults, publishResults } from './results';
 import { VotingService } from './voting-service';
+import { getPublicBallot, getPublicPollSettings, invalidatePublicPollSettings } from './voting';
 
 vi.mock('server-only', () => ({}));
 
@@ -33,6 +34,17 @@ describe.skipIf(!uri)('MongoDB voting transactions', () => {
   afterAll(async () => {
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
+  });
+
+  it('loads public schedule fields and recomputes ballot status from the cached deadline', async () => {
+    const deadline = new Date('2029-12-26T18:00:00Z');
+    await PollSettings.updateOne({ singleton: 'main' }, { closesAt: deadline });
+    invalidatePublicPollSettings();
+    const schedule = await getPublicPollSettings();
+    expect(schedule?.closesAt).toEqual(deadline);
+    expect(Object.keys(schedule ?? {}).sort()).toEqual(['closesAt', 'description', 'opensAt', 'title']);
+    expect((await getPublicBallot(() => new Date(deadline.getTime() - 1))).status).toBe('open');
+    expect((await getPublicBallot(() => deadline)).status).toBe('ended');
   });
 
   it('preserves the newest of concurrent draft revisions', async () => {

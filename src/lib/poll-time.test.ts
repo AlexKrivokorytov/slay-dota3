@@ -30,17 +30,18 @@ it('offers 24 fixed UTC offsets with the displayed sign in every season', () => 
   expect(toLocalInput('2026-12-26T18:00:00Z', west.zone)).toBe('2026-12-26T13:00');
 });
 
-it('keeps fixed offsets and defaults old city preferences to UTC', () => {
-  expect(pollZonePreference('Europe/Moscow')).toBe('UTC');
-  expect(pollZonePreference('Europe/Kyiv')).toBe('UTC');
+it('keeps fixed offsets and defaults old city preferences to device time', () => {
+  expect(pollZonePreference('Europe/Moscow')).toBe('auto');
+  expect(pollZonePreference('Europe/Kyiv')).toBe('auto');
   expect(pollZonePreference('Etc/GMT-5')).toBe('Etc/GMT-5');
-  expect(pollZonePreference('America/New_York')).toBe('UTC');
-  expect(pollZonePreference(null)).toBe('UTC');
+  expect(pollZonePreference('America/New_York')).toBe('auto');
+  expect(pollZonePreference(null)).toBe('auto');
 });
 
 it('provides city examples on existing UTC options', () => {
   expect(fixedPollZones.find(({ zone }) => zone === 'Etc/GMT-2')?.optionLabel).toBe('UTC+2 · Киев зимой');
-  expect(fixedPollZones.find(({ zone }) => zone === 'Etc/GMT-3')?.optionLabel).toBe('UTC+3 · Москва, Минск');
+  expect(fixedPollZones.find(({ zone }) => zone === 'Etc/GMT-3')?.optionLabel).toBe('UTC+3 · Москва');
   expect(fixedPollZones.find(({ zone }) => zone === 'Etc/GMT-5')?.optionLabel).toBe('UTC+5 · Ташкент');
-  expect(fixedPollZones.find(({ zone }) => zone === 'Etc/GMT-12')?.optionLabel).toBe('UTC+12');
+  expect(fixedPollZones.find(({ zone }) => zone === 'Etc/GMT-12')?.optionLabel).toBe('UTC+12 · Сува');
+  expect(fixedPollZones.every(({ label, optionLabel }) => optionLabel.startsWith(label + ' · '))).toBe(true);
 });

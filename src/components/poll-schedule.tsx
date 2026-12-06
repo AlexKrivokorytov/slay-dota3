@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { CalendarDays } from 'lucide-react';
-import { fixedPollZones, formatPollTime, pollZoneLabels, pollZonePreference } from '@/lib/poll-time';
+import { chooseTimeZone, fixedPollZones, formatPollTime, pollZoneLabels, pollZonePreference } from '@/lib/poll-time';
 
 const storageKey = 'dota3-time-zone';
 const changeEvent = 'dota3-time-zone-change';
@@ -24,7 +24,8 @@ function getZone() {
   } catch {
     // Use the preference held in memory when storage is disabled.
   }
-  return pollZonePreference(saved);
+  const preference = pollZonePreference(saved);
+  return preference === 'auto' ? `auto:${chooseTimeZone(null, Intl.DateTimeFormat().resolvedOptions().timeZone)}` : preference;
 }
 
 function saveZone(zone: string) {
@@ -37,15 +38,18 @@ function saveZone(zone: string) {
   window.dispatchEvent(new Event(changeEvent));
 }
 
-const serverZone = () => 'UTC';
+const serverZone = () => 'auto:UTC';
 
 export function PollSchedule({ opensAt, closesAt }: { opensAt: string | null; closesAt: string | null }) {
-  const zone = useSyncExternalStore(subscribe, getZone, serverZone);
-  const label = pollZoneLabels.get(zone);
+  const selection = useSyncExternalStore(subscribe, getZone, serverZone);
+  const automatic = selection.startsWith('auto:');
+  const zone = automatic ? selection.slice('auto:'.length) : selection;
+  const label = automatic ? 'время устройства' : pollZoneLabels.get(zone);
 
   return <section className="poll-schedule" aria-label="Расписание голосования">
     <label className="field-label poll-zone">Часовой пояс
-      <select className="field" value={zone} onChange={(event) => saveZone(event.target.value)}>
+      <select className="field" value={automatic ? 'auto' : zone} onChange={(event) => saveZone(event.target.value)}>
+        <option value="auto">По времени устройства</option>
         {fixedPollZones.map((item) => <option key={item.zone} value={item.zone}>{item.optionLabel}</option>)}
       </select>
     </label>

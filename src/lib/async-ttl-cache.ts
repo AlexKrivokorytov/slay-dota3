@@ -1,30 +1,30 @@
 export class AsyncTtlCache<T> {
-  private value: T | undefined;
-  private hasValue = false;
-  private expiresAt = 0;
+  private entry: { value: T; expiresAt: number } | undefined;
   private pending: Promise<T> | undefined;
+  private generation = 0;
 
   async get(loader: () => Promise<T>, ttlMs: number, now = Date.now()): Promise<T> {
-    if (this.hasValue && now < this.expiresAt) return this.value as T;
+    if (this.entry && now < this.entry.expiresAt) return this.entry.value;
     if (this.pending) return this.pending;
+    const generation = this.generation;
     this.pending = (async () => {
       try {
-        const loaded = await loader();
-        this.value = loaded;
-        this.hasValue = true;
-        this.expiresAt = now + ttlMs;
+        const loaded = await Promise.resolve().then(loader);
+        if (generation === this.generation) this.entry = { value: loaded, expiresAt: now + ttlMs };
         return loaded;
       } catch (error) {
-        if (this.hasValue && now < this.expiresAt + ttlMs) return this.value as T;
+        if (generation === this.generation && this.entry && now < this.entry.expiresAt + ttlMs) return this.entry.value;
         throw error;
       } finally {
-        this.pending = undefined;
+        if (generation === this.generation) this.pending = undefined;
       }
     })();
     return this.pending;
   }
 
   invalidate() {
-    this.expiresAt = 0;
+    this.generation += 1;
+    this.entry = undefined;
+    this.pending = undefined;
   }
 }
