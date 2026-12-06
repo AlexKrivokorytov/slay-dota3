@@ -33,6 +33,8 @@ test.afterAll(async () => {
 });
 
 test('redeems a bot-issued code and restores and submits a real browser ballot', async ({ request, page }) => {
+  const alternateId = '62345678901234567';
+  await DiscordMember.create({ discordId: alternateId, nickname: 'Search candidate', username: 'other', active: true });
   const issued = await request.post('/api/public/discord/issue-code', {
     headers: { authorization: 'Bearer playwright-only' },
     data: { guildId: '72345678901234567', discordId: '82345678901234567', username: 'test-voter', nickname: 'Test voter', avatarUrl: null },
@@ -41,6 +43,14 @@ test('redeems a bot-issued code and restores and submits a real browser ballot',
   const { code } = issueCodeSchema.parse(await issued.json());
   await page.goto('/auth#code=' + code);
   await page.getByRole('button', { name: 'Войти и открыть голосование' }).click();
+  await expect(page.getByRole('banner').getByText('Test voter')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Поиск участника Discord' }).fill('Search candidate');
+  await page.getByRole('button', { name: 'Search candidate @other' }).click();
+  await expect(page.getByText('Выбрано: Search candidate')).toBeVisible();
+  const suggestions = page.getByRole('heading', { name: 'Предложить номинацию' }).locator('..');
+  await suggestions.getByRole('textbox', { name: 'Название' }).fill('Тестовое предложение');
+  await suggestions.getByRole('button', { name: 'Отправить предложение' }).click();
+  await expect(suggestions.getByText('Тестовое предложение')).toBeVisible();
   await page.getByRole('button', { name: 'API member', exact: true }).click();
   await expect(page.getByText('Черновик сохранён')).toBeVisible();
   await page.evaluate(() => localStorage.clear());
@@ -51,6 +61,10 @@ test('redeems a bot-issued code and restores and submits a real browser ballot',
   await expect(page.getByRole('heading', { name: 'Голос принят!' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Голос принят!' })).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Выйти' }).click();
+  await expect(page).toHaveURL(origin + '/');
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Войти' })).toBeVisible();
+  await expect(page.getByRole('banner').getByText('Test voter')).toHaveCount(0);
 });
 
 test('real sessions cannot cross API roles or access departed member data', async ({ request }) => {

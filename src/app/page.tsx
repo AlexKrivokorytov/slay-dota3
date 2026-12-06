@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { ArrowRight, CalendarDays, Gamepad2, LockKeyhole, Send, ShieldCheck } from 'lucide-react';
@@ -9,6 +8,7 @@ import { ParallaxHero } from '@/components/parallax-hero';
 import { PollSchedule } from '@/components/poll-schedule';
 
 const labels = { open: 'Голосование открыто', closed: 'Голосование закрыто', upcoming: 'Скоро начало', ended: 'Голосование завершено' };
+const heroSources = [640, 750, 828, 1080, 1200, 1920, 2048].map((width) => `/winter-night-${width}.avif ${width}w`).concat('/winter-night.avif 2172w').join(', ');
 
 export default async function HomePage() {
   await connection();
@@ -21,7 +21,9 @@ export default async function HomePage() {
 
   return <>
     <ParallaxHero className="winter-hero">
-      <Image src="/winter-night.avif" alt="Снежные горы под северным сиянием" fill priority sizes="100vw" className="hero-landscape" />
+      {/* Pre-encoded AVIF variants avoid running the image optimizer on Render's free instance. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/winter-night.avif" srcSet={heroSources} sizes="100vw" width={2172} height={724} fetchPriority="high" alt="Снежные горы под северным сиянием" className="hero-landscape" />
       <div className="hero-shade" />
       <div className="hero-copy">
         <p className="eyebrow"><Gamepad2 size={16} />Игровые номинации · Зима</p>

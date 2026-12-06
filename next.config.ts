@@ -14,7 +14,13 @@ const nextConfig: NextConfig = {
     if (process.env.NODE_ENV === 'production') {
       securityHeaders.push({ key: 'Strict-Transport-Security', value: 'max-age=31536000' });
     }
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        source: '/winter-night-:width(640|750|828|1080|1200|1920|2048).avif',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }],
+      },
+    ];
   },
 };
 

@@ -7,6 +7,7 @@ import { AdminSettingsForm } from './admin-settings-form';
 import { useEffect, useMemo, useState } from 'react';
 import { LogOut, Snowflake } from 'lucide-react';
 import Link from 'next/link';
+import { memberSessionChanged } from '@/lib/member-session-client';
 
 
 const statuses: Record<string, string> = { approved: 'Одобрено', rejected: 'Отклонено' };
@@ -38,6 +39,7 @@ export function AdminDashboard() {
     try {
       const response = await fetchApiResponse('/api/admin/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
       await parseApiResponse(response, okSchema);
+      memberSessionChanged();
 
       setPassword('');
       await load();
@@ -86,6 +88,7 @@ export function AdminDashboard() {
     try {
       const response = await fetchApiResponse('/api/admin/auth/logout', { method: 'POST' });
       await parseApiResponse(response, okSchema);
+      memberSessionChanged();
       setLoggedIn(false); setData(null);
     } catch (error: unknown) { setMessage(error instanceof Error ? error.message : 'Не удалось выйти.'); }
   }

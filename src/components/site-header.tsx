@@ -1,7 +1,8 @@
 'use client';
 
 import { requestApi } from '@/lib/api-client';
-import { currentUserSchema, okSchema, type User } from '@/lib/api-contracts';
+import { okSchema, type User } from '@/lib/api-contracts';
+import { memberSessionChanged, readMemberSession, subscribeToMemberSession } from '@/lib/member-session-client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -14,13 +15,29 @@ export function SiteHeader() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    void requestApi('/api/auth/me', currentUserSchema).then((data) => setUser(data.user)).catch(() => setUser(null));
+    let active = true;
+    let generation = 0;
+    const refresh = () => {
+      const request = ++generation;
+      void readMemberSession().then((member) => {
+        if (active && request === generation) setUser(member);
+      }).catch((caught: unknown) => {
+        if (active && request === generation && !(caught instanceof Error && caught.name === 'AbortError')) setUser(null);
+      });
+    };
+    const unsubscribe = subscribeToMemberSession(refresh);
+    refresh();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   async function logout() {
     try {
       await requestApi('/api/auth/logout', okSchema, { method: 'POST' });
       setUser(null);
+      memberSessionChanged();
       setError('');
       router.push('/');
     } catch { setError('Не удалось выйти. Попробуйте ещё раз.'); }
@@ -35,7 +52,7 @@ export function SiteHeader() {
         <Link href="/vote">Голосование</Link>
         <Link href="/results" prefetch={false}>Результаты</Link>
       </nav>
-      {user ? <div className="header-user"><span>{user.nickname}</span><button className="icon-button" onClick={logout} aria-label="Выйти" title="Выйти"><LogOut size={17} /></button></div> : <Link className="login-link" href="/auth"><UserRound size={16} />Войти</Link>}
+      {user ? <div className="header-user"><span title={user.nickname}>{user.nickname}</span><button className="icon-button" onClick={logout} aria-label="Выйти" title="Выйти"><LogOut size={17} /></button></div> : <Link className="login-link" href="/auth"><UserRound size={16} />Войти</Link>}
     </div>
   </header>;
 }

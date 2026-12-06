@@ -33,6 +33,59 @@ test('restores a draft and accepts only one submission even when localStorage cl
   await expect(page.getByText('Ваш выбор остаётся закрытым.', { exact: false })).toBeVisible();
 });
 
+test('shares the session request between the header and the ballot on initial load', async ({ page }) => {
+  await setup(page);
+  let reads = 0;
+  await page.route('**/api/auth/me', async (route) => {
+    reads += 1;
+    await new Promise<void>((resolve) => setTimeout(resolve, 150));
+    await route.fulfill({ json: { user: { id: 'browser-user', nickname: 'Voter', avatarUrl: null } } });
+  });
+  await page.goto('/vote');
+  await expect(page.getByRole('button', { name: 'Player One', exact: true })).toBeVisible();
+  await expect(page.getByRole('banner').getByText('Voter')).toBeVisible();
+  expect(reads).toBe(1);
+});
+
+test('suspends parallax out of view and on reduced-motion or mobile layouts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 750 });
+  await page.goto('/');
+  const hero = page.locator('.winter-hero');
+  const offset = () => hero.evaluate((element) => (element as HTMLElement).style.getPropertyValue('--hero-image-y'));
+  await expect.poll(offset).not.toBe('');
+  await page.locator('.site-footer').scrollIntoViewIfNeeded();
+  await expect.poll(offset).toBe('');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect.poll(offset).not.toBe('');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(offset).toBe('');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(offset).not.toBe('');
+  await page.setViewportSize({ width: 390, height: 750 });
+  await expect.poll(offset).toBe('');
+});
+
+test('keeps guest navigation and long voting text within a 320 px viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 });
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user: null } }));
+  await page.goto('/auth');
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Войти' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await setup(page);
+  const longNickname = 'Игрок'.repeat(20);
+  const longTitle = 'Номинация'.repeat(15);
+  await page.route('**/api/vote', (route) => route.fulfill({ json: {
+    ...ballot,
+    settings: { ...ballot.settings, title: longTitle },
+    nominations: [{ ...ballot.nominations[0], title: longTitle }],
+    members: [{ ...member, nickname: longNickname }, other],
+  } }));
+  await page.goto('/vote');
+  await expect(page.getByRole('button', { name: longNickname, exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test('shows a draft conflict and loads the server copy only on request', async ({ page }) => {
   await setup(page, { draft: { choices: { [nominationId]: other.discordId }, revision: 2 }, vote: null, suggestions: [] });
   await page.route('**/api/vote/draft', (route) => route.fulfill({ json: { saved: false, revision: 3 } }));

@@ -12,35 +12,55 @@ export function ParallaxHero({ className, children }: { className: string; child
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const smallScreen = window.matchMedia('(max-width: 700px)');
+    let visible = false;
+    let listening = false;
     let frame: number | null = null;
 
     const update = () => {
       if (frame !== null) return;
       frame = window.requestAnimationFrame(() => {
         frame = null;
-        if (reducedMotion.matches || smallScreen.matches) {
-          element.style.removeProperty('--hero-image-y');
-          element.style.removeProperty('--hero-shade-y');
-          return;
-        }
         const offsets = getHeroParallaxOffsets(element.getBoundingClientRect().top, element.offsetHeight, window.innerHeight);
         element.style.setProperty('--hero-image-y', `${offsets.image}px`);
         element.style.setProperty('--hero-shade-y', `${offsets.shade}px`);
       });
     };
 
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    reducedMotion.addEventListener('change', update);
-    smallScreen.addEventListener('change', update);
-    update();
-
-    return () => {
+    const stop = () => {
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
-      reducedMotion.removeEventListener('change', update);
-      smallScreen.removeEventListener('change', update);
       if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = null;
+      element.style.removeProperty('--hero-image-y');
+      element.style.removeProperty('--hero-shade-y');
+    };
+
+    const sync = () => {
+      const active = visible && !reducedMotion.matches && !smallScreen.matches;
+      if (active === listening) return;
+      listening = active;
+      if (!active) {
+        stop();
+        return;
+      }
+      window.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update);
+      update();
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      sync();
+    });
+    observer.observe(element);
+    reducedMotion.addEventListener('change', sync);
+    smallScreen.addEventListener('change', sync);
+
+    return () => {
+      observer.disconnect();
+      reducedMotion.removeEventListener('change', sync);
+      smallScreen.removeEventListener('change', sync);
+      stop();
     };
   }, []);
 

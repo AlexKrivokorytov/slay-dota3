@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { parseApiResponse, fetchApiResponse } from '@/lib/api-client';
-import { ballotSchema, currentUserSchema, voteStateSchema, membersSchema, okSchema, createdSchema, draftSavedSchema, draftSchema, type Member, type Ballot, type User, type Suggestion } from '@/lib/api-contracts';
+import { ballotSchema, voteStateSchema, membersSchema, okSchema, createdSchema, draftSavedSchema, draftSchema, type Member, type Ballot, type User, type Suggestion } from '@/lib/api-contracts';
 import { isCompleteBallot } from '@/lib/domain';
+import { readMemberSession } from '@/lib/member-session-client';
 import { voteCopy } from './voting-copy';
 
 
@@ -36,14 +37,13 @@ export function useVoting() {
   const preferServer = useRef(false);
 
   async function load() {
-    const [ballotResponse, userResponse] = await Promise.all([fetchApiResponse('/api/vote', { cache: 'no-store' }), fetchApiResponse('/api/auth/me', { cache: 'no-store' })]);
+    const [ballotResponse, member] = await Promise.all([fetchApiResponse('/api/vote', { cache: 'no-store' }), readMemberSession()]);
     if (!ballotResponse.ok) throw new Error('База данных пока не подключена или голосование недоступно.');
     const ballotData = await parseApiResponse(ballotResponse, ballotSchema);
-    const userData = await parseApiResponse(userResponse, currentUserSchema);
     setBallot(ballotData);
-    setUser(userData.user);
+    setUser(member);
     setMembers(ballotData.members);
-    if (userData.user) {
+    if (member) {
       const stateResponse = await fetchApiResponse('/api/vote/state', { cache: 'no-store' });
       if (stateResponse.ok) {
         const state = await parseApiResponse(stateResponse, voteStateSchema);
@@ -52,7 +52,7 @@ export function useVoting() {
         let restored = state.vote ? {} : state.draft?.choices ?? {};
         let restoredRevision = state.draft?.revision ?? 0;
         try {
-          const parsedLocal = draftSchema.safeParse(JSON.parse(localStorage.getItem(`dota3-vote-draft:${userData.user.id}`) ?? 'null') as unknown);
+          const parsedLocal = draftSchema.safeParse(JSON.parse(localStorage.getItem(`dota3-vote-draft:${member.id}`) ?? 'null') as unknown);
           const local = parsedLocal.success ? parsedLocal.data : null;
           if (!preferServer.current && !state.vote && local?.choices && (local.revision ?? 0) > restoredRevision) {
             restored = local.choices;
@@ -76,7 +76,10 @@ export function useVoting() {
   }
 
   useEffect(() => {
-    void Promise.resolve().then(load).catch((error: unknown) => setMessage(error instanceof Error ? error.message : 'Не удалось загрузить голосование.'));
+    void Promise.resolve().then(load).catch((error: unknown) => {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      setMessage(error instanceof Error ? error.message : 'Не удалось загрузить голосование.');
+    });
   }, []);
 
   useEffect(() => {

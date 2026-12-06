@@ -6,6 +6,7 @@ import { ArrowRight, LockKeyhole, Snowflake } from 'lucide-react';
 import { parseApiResponse, fetchApiResponse } from '@/lib/api-client';
 import { loginSchema } from '@/lib/api-contracts';
 import { getCodeFromFragment } from '@/lib/login-code';
+import { memberSessionChanged } from '@/lib/member-session-client';
 
 export function AuthForm() {
   const router = useRouter();
@@ -33,6 +34,7 @@ export function AuthForm() {
           body: JSON.stringify({ code: codeInput.current?.value.trim() ?? '' }),
       });
       await parseApiResponse(response, loginSchema);
+      memberSessionChanged();
 
       router.push('/vote');
       router.refresh();
