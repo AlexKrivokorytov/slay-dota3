@@ -46,7 +46,7 @@ export function SiteHeader() {
   return <header className="site-header">
     {error && <p role="alert">{error}</p>}
     <div className="site-header-inner">
-      <Link href="/" className="brand"><Snowflake size={27} /><span>VOTE</span><small>WINTER<br />EDITION</small></Link>
+      <Link href="/" className="brand"><Snowflake size={27} /><span>VOTE</span><small>Winter</small></Link>
       <nav aria-label="Основная навигация">
         <Link href="/">Главная</Link>
         <Link href="/vote">Голосование</Link>

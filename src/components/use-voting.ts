@@ -5,6 +5,7 @@ import { parseApiResponse, fetchApiResponse } from '@/lib/api-client';
 import { ballotSchema, voteStateSchema, membersSchema, okSchema, createdSchema, draftSavedSchema, draftSchema, type Member, type Ballot, type User, type Suggestion } from '@/lib/api-contracts';
 import { isCompleteBallot } from '@/lib/domain';
 import { readMemberSession } from '@/lib/member-session-client';
+import { onlyCurrentChoices } from '@/lib/ballot-choices';
 import { voteCopy } from './voting-copy';
 
 
@@ -59,6 +60,7 @@ export function useVoting() {
             restoredRevision = local.revision ?? restoredRevision;
           }
         } catch { /* Ignore an unreadable local draft. */ }
+        restored = onlyCurrentChoices(restored, ballotData.nominations.map((item) => item.id));
         setChoices(restored);
         revision.current = restoredRevision;
         initialized.current = true;

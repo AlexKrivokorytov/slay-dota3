@@ -18,7 +18,7 @@ export async function GET(request: Request) {
       : query
         ? { active: true, $or: [{ nickname: { $regex: escapeRegex(query), $options: 'i' } }, { username: { $regex: escapeRegex(query), $options: 'i' } }] }
         : { active: true };
-    const members = await DiscordMember.find(filter).select('discordId nickname username avatarUrl').sort({ nickname: 1 }).limit(30).lean();
+    const members = await DiscordMember.find(filter).select('discordId nickname username avatarUrl').sort({ nickname: 1 }).limit(ids?.length ? 100 : 30).lean();
     return NextResponse.json({ members }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     return jsonError(error);

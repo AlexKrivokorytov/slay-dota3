@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import mongoose, { Schema } from 'mongoose';
+import { DEFAULT_POLL_DESCRIPTION, DEFAULT_POLL_TITLE } from './poll-copy';
 
 type MemberDoc = { discordId: string; nickname: string; username: string; avatarUrl: string | null; active: boolean; syncId: string | null; updatedAt: Date };
 type CodeDoc = { codeHash: string; discordId: string; expiresAt: Date; createdAt: Date };
@@ -73,8 +74,8 @@ const suggestionSchema = new Schema<SuggestionDoc>({
 
 const pollSettingsSchema = new Schema<PollSettingsDoc>({
   singleton: { type: String, default: 'main', unique: true },
-  title: { type: String, default: 'Игры года выбирает сообщество' },
-  description: { type: String, default: 'Лучшая игра, лучший сюжет, лучший мультиплеер — решать вам. Голосуйте за любимые игры этой зимой.' },
+  title: { type: String, default: DEFAULT_POLL_TITLE },
+  description: { type: String, default: DEFAULT_POLL_DESCRIPTION },
   opensAt: { type: Date, default: null },
   closesAt: { type: Date, default: null },
   writeRevision: { type: Number, default: 0 },

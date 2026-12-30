@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/auth';
 import { connectToDatabase } from '@/lib/db';
 import { DiscordMember, Nomination, PollSettings, Suggestion } from '@/lib/models';
 import { jsonError } from '@/lib/http';
+import { presentPollCopy } from '@/lib/poll-copy';
 
 export async function GET() {
   try {
@@ -15,9 +16,9 @@ export async function GET() {
       Suggestion.find().sort({ createdAt: -1 }).limit(100).lean(),
     ]);
     return NextResponse.json({
-      settings: settings ? {
+      settings: settings ? presentPollCopy({
         title: settings.title, description: settings.description, opensAt: settings.opensAt, closesAt: settings.closesAt,
-      } : null,
+      }) : null,
       nominations: nominations.map((item) => ({ ...item, id: String(item._id) })),
       members,
       suggestions: suggestions.map((item) => ({ ...item, id: String(item._id) })),

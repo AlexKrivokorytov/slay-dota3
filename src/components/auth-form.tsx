@@ -46,14 +46,14 @@ export function AuthForm() {
   }
 
   return <div className="page-wrap page-wrap-narrow">
-    <div className="text-center"><Snowflake size={34} color="var(--cyan)" style={{ margin: '0 auto 18px' }} /><p className="section-kicker">Личный аккаунт</p><h1 className="page-title">Вход через Discord</h1><p className="page-lede" style={{ margin: '12px auto' }}>Введите одноразовый код участника сервера, чтобы открыть бюллетень.</p></div>
+    <div className="text-center"><Snowflake size={34} className="panel-icon" /><h1 className="page-title">Вход через Discord</h1><p className="page-lede" style={{ margin: '12px auto' }}>Введите одноразовый код участника сервера, чтобы открыть бюллетень.</p></div>
     <form className="panel stack" onSubmit={submit}>
       <label className="field-label">Код из личного сообщения бота
         <input ref={codeInput} className="field" autoComplete="one-time-code" required minLength={32} maxLength={32} pattern="[a-fA-F0-9]{32}" placeholder="32 символа" defaultValue="" />
       </label>
       {error && <p role="alert" className="error-text">{error}</p>}
       <button className="button" disabled={busy}>{busy ? 'Проверяем код…' : 'Войти и открыть голосование'} <ArrowRight size={17} /></button>
-      <div className="admin-section"><h2><LockKeyhole size={17} style={{ verticalAlign: 'middle', marginRight: 8 }} />Как получить код</h2><ol className="muted small" style={{ lineHeight: 1.9, paddingLeft: 20 }}><li>Откройте Discord-сервер сообщества.</li><li>Выполните команду <code>/vote</code>.</li><li>Перейдите по ссылке из личного сообщения бота.</li></ol></div>
+      <div className="admin-section"><h2><LockKeyhole size={17} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 8 }} />Как получить код</h2><ol className="muted small" style={{ lineHeight: 1.9, paddingLeft: 20 }}><li>Откройте Discord-сервер сообщества.</li><li>Выполните команду <code>/vote</code>.</li><li>Перейдите по ссылке из личного сообщения бота.</li></ol></div>
     </form>
   </div>;
 }

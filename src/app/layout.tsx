@@ -5,21 +5,20 @@ import './fonts.css';
 import { SiteHeader } from '@/components/site-header';
 
 export const metadata: Metadata = {
-  title: 'VOTE Winter — Игровые номинации',
-  description: 'Зимнее голосование сообщества за лучшие игры года.',
+  title: 'VOTE Winter — награды нашего сервера',
+  description: 'Зимнее голосование Discord-сервера: выбираем лучших среди участников.',
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();
   return <html lang="ru" data-scroll-behavior="smooth">
     <body>
-      <div className="winter-shimmer" aria-hidden="true" />
       <div className="snowfall" aria-hidden="true" />
       <SiteHeader />
       <main>{children}</main>
       <footer className="site-footer">
-        <span>❄ VOTE · Сообщество решает</span>
-        <a href="/admin">Администратор ↗</a>
+        <span>VOTE Winter — сделано для нашего сервера</span>
+        <a href="/admin">Администратору</a>
       </footer>
     </body>
   </html>;

@@ -2,18 +2,19 @@ import { DiscordMember, Nomination, PollSettings } from '@/lib/models';
 import { connectToDatabase } from '@/lib/db';
 import { getPollStatus } from '@/lib/domain';
 import { AsyncTtlCache } from '@/lib/async-ttl-cache';
+import { presentPollCopy } from '@/lib/poll-copy';
 
 const publicCacheTtlMs = 10_000;
 
 async function loadPublicPollSettings() {
   await connectToDatabase();
   const settings = await PollSettings.findOne({ singleton: 'main' }).select('title description opensAt closesAt -_id').lean();
-  return settings ? {
+  return settings ? presentPollCopy({
     title: settings.title,
     description: settings.description,
     opensAt: settings.opensAt,
     closesAt: settings.closesAt,
-  } : null;
+  }) : null;
 }
 
 async function loadPublicCandidates() {

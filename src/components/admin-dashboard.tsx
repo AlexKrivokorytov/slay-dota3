@@ -96,19 +96,19 @@ export function AdminDashboard() {
   const filteredMembers = useMemo(() => data?.members.filter((member) => `${member.nickname} ${member.username}`.toLowerCase().includes(memberQuery.toLowerCase())) ?? [], [data?.members, memberQuery]);
 
   if (!loggedIn) return <div className="page-wrap page-wrap-narrow">
-    <p className="section-kicker">Управление голосованием</p><h1 className="page-title">Админ-панель</h1>
+    <h1 className="page-title">Админ-панель</h1>
     <form className="panel stack" onSubmit={login}><Snowflake color="var(--cyan)" /><label className="field-label">Пароль администратора<input className="field" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>{message && <p role="alert" className="error-text">{message}</p>}<button className="button" disabled={busy}>{busy ? 'Проверяем…' : 'Войти'}</button></form>
   </div>;
 
   if (!data || !settings) return <div className="page-wrap"><p className="muted">Загрузка настроек…</p></div>;
   return <div className="page-wrap">
-    <div className="form-row"><div><p className="section-kicker">VOTE / WINTER</p><h1 className="page-title">Админ-панель</h1></div><button className="button button-quiet" onClick={() => void logout()}><LogOut size={16} /> Выйти</button></div>
+    <div className="form-row"><div><h1 className="page-title">Админ-панель</h1></div><button className="button button-quiet" onClick={() => void logout()}><LogOut size={16} /> Выйти</button></div>
     {message && <p role="status" className="success-text" style={{ marginTop: 18 }}>{message}</p>}
-    <Link href="/admin/results" className="button button-secondary" prefetch={false}>Результаты голосования</Link>
+    <Link href="/admin/results" className="button button-secondary results-link" prefetch={false}>Результаты голосования</Link>
     <AdminSettingsForm settings={settings} setSettings={setSettings} busy={busy} saveSettings={saveSettings} />
 
     <AdminNominationSection data={data} draft={draft} setDraft={setDraft} busy={busy} memberQuery={memberQuery} setMemberQuery={setMemberQuery} filteredMembers={filteredMembers} saveNomination={saveNomination} />
 
-    <section className="panel"><h2>Предложения участников</h2>{data.suggestions.length === 0 ? <p className="muted small">Новых предложений нет.</p> : <div className="admin-list">{data.suggestions.map((item) => <div className="admin-row" key={item.id}><div><strong>{item.title}</strong><p className="muted small">{statuses[item.status] ?? item.status}</p></div>{item.status === 'pending' && <div className="form-row"><button className="button button-quiet" onClick={() => void updateSuggestion(item.id, 'approved')}>Одобрить</button><button className="button button-danger" onClick={() => void updateSuggestion(item.id, 'rejected')}>Отклонить</button></div>}</div>)}</div>}</section>
+    <section className="panel"><h2>Предложения участников</h2>{data.suggestions.length === 0 ? <p className="muted small">Новых предложений нет.</p> : <div className="admin-list">{data.suggestions.map((item) => <div className="admin-row" key={item.id}><div><strong>{item.title}</strong>{item.description && <p className="small suggestion-text">{item.description}</p>}<p className="muted small">{statuses[item.status] ?? 'На рассмотрении'}</p></div>{item.status === 'pending' && <div className="form-row"><button className="button button-quiet" onClick={() => void updateSuggestion(item.id, 'approved')}>Одобрить</button><button className="button button-danger" onClick={() => void updateSuggestion(item.id, 'rejected')}>Отклонить</button></div>}</div>)}</div>}</section>
   </div>;
 }

@@ -13,7 +13,7 @@ interface Props {
 }
 export function AdminNominationSection({ data, draft, setDraft, busy, memberQuery, setMemberQuery, filteredMembers, saveNomination }: Props) {
  return <section className="panel">
-      <div className="form-row"><h2 style={{ margin: 0 }}>Номинации</h2><span className="muted small"><Users size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />{data.members.length} участников</span></div>
+      <div className="form-row"><h2 style={{ margin: 0 }}>Номинации</h2><span className="muted small"><Users size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />{data.members.length} участников</span></div>
       <div className="admin-list" style={{ marginTop: 16 }}>{data.nominations.map((item) => <div className="admin-row" key={item.id}><div><strong>{item.title}</strong><p className="muted small">{item.active ? 'Опубликована' : 'Скрыта'} · {item.featuredIds.length} кандидатов</p></div><button className="button button-quiet" type="button" onClick={() => setDraft({ ...item })}>Изменить</button></div>)}</div>
       <div className="form-row" style={{ marginTop: 18 }}><h3 style={{ margin: 0 }}>{draft.id ? 'Редактирование номинации' : 'Новая номинация'}</h3><button type="button" className="button button-quiet" onClick={() => setDraft(blankNomination)}><Plus size={15} />Новая</button></div>
       <form className="stack" style={{ marginTop: 14 }} onSubmit={saveNomination}>

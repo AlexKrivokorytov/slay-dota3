@@ -39,6 +39,11 @@ let lastMemberEventAt: string | null = null;
 let lastMemberEventSucceeded: boolean | null = null;
 let syncInterval: NodeJS.Timeout | undefined;
 
+// Free web hosting suspends an idle site; a small static request every 10 minutes keeps it awake without touching the database.
+const keepAliveInterval = appUrl.startsWith('https://')
+  ? setInterval(() => void fetch(`${appUrl}/winter-night-640.avif`, { method: 'HEAD', signal: AbortSignal.timeout(90_000) }).catch(() => undefined), 10 * 60_000)
+  : undefined;
+
 async function performMemberSync() {
   let stage: 'discord_guild' | 'discord_members' | 'website_api' = 'discord_guild';
   try {
@@ -216,6 +221,7 @@ const healthServer = createServer((request, response) => {
 
 function shutdown() {
   if (syncInterval) clearInterval(syncInterval);
+  if (keepAliveInterval) clearInterval(keepAliveInterval);
   client.destroy();
   healthServer.close();
 }

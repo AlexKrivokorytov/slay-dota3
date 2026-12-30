@@ -5,6 +5,7 @@ import { DiscordMember } from '@/lib/models';
 import { jsonError } from '@/lib/http';
 import { enforceRateLimit, readLimitedJson } from '@/lib/request-security';
 import { invalidatePublicBallot } from '@/lib/voting';
+import { canDeactivateUnseen } from '@/lib/roster-guard';
 import { isBotApiRequestAuthorized } from '@/lib/bot-api-auth';
 
 const memberSchema = z.object({
@@ -41,7 +42,15 @@ export async function POST(request: Request) {
       })), { ordered: false });
     }
     if (body.data.complete) {
-      await DiscordMember.updateMany({ syncId: { $ne: body.data.syncId }, active: true }, { $set: { active: false, updatedAt: now } });
+      const [seen, unseen] = await Promise.all([
+        DiscordMember.countDocuments({ syncId: body.data.syncId, active: true }),
+        DiscordMember.countDocuments({ syncId: { $ne: body.data.syncId }, active: true }),
+      ]);
+      if (canDeactivateUnseen(seen, unseen)) {
+        await DiscordMember.updateMany({ syncId: { $ne: body.data.syncId }, active: true }, { $set: { active: false, updatedAt: now } });
+      } else {
+        console.warn({ code: 'ROSTER_DEACTIVATION_SKIPPED', seen, unseen });
+      }
     }
     invalidatePublicBallot();
     return NextResponse.json({ ok: true, count: body.data.members.length, complete: body.data.complete });
