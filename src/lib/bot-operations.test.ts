@@ -1,5 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSerialQueue, retryTransientRequest, startBotServices } from './bot-operations';
+import { createSerialQueue, retryTransientRequest, startBotServices, normalizeBotAppUrl, botFailureDetails } from './bot-operations';
+import { ApiClientError } from './api-client';
+
+it('normalizes trailing slashes and whitespace without changing the configured origin', () => {
+  expect(normalizeBotAppUrl('  https://vote.example.test///\u00a0')).toBe('https://vote.example.test');
+  expect(normalizeBotAppUrl('http://localhost:3000/')).toBe('http://localhost:3000');
+  expect(() => normalizeBotAppUrl('https://user:password@vote.example.test/')).toThrow('APP_URL');
+  expect(() => normalizeBotAppUrl('https://vote.example.test/unexpected')).toThrow('APP_URL');
+});
+
+it('reports fixed diagnostic fields without logging the response body or error message', () => {
+  expect(botFailureDetails(new ApiClientError('http', 'sensitive body', 401))).toEqual({ kind: 'http', status: 401 });
+  expect(botFailureDetails(new DOMException('sensitive URL', 'TimeoutError'))).toEqual({ kind: 'timeout' });
+  expect(botFailureDetails(new Error('sensitive credentials'))).toEqual({ kind: 'error' });
+});
 
 describe('bot startup', () => {
   it('starts roster reconciliation immediately and recovers command registration', async () => {

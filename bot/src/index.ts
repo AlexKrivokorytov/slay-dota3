@@ -14,13 +14,13 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 import { isConfiguredGuild } from '../../src/lib/discord-member';
-import { createSerialQueue, retryTransientRequest, startBotServices } from '../../src/lib/bot-operations';
+import { botFailureDetails, createSerialQueue, normalizeBotAppUrl, retryTransientRequest, startBotServices } from '../../src/lib/bot-operations';
 
 const token = process.env.DISCORD_BOT_TOKEN;
 const clientId = process.env.DISCORD_CLIENT_ID;
 const guildId = process.env.DISCORD_GUILD_ID;
 const apiKey = process.env.BOT_API_KEY;
-const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
+const appUrl = normalizeBotAppUrl(process.env.APP_URL ?? 'http://localhost:3000');
 const port = Number(process.env.PORT ?? process.env.BOT_PORT ?? 3001);
 
 if (!token || !clientId || !guildId || !apiKey) {
@@ -40,8 +40,10 @@ let lastMemberEventSucceeded: boolean | null = null;
 let syncInterval: NodeJS.Timeout | undefined;
 
 async function performMemberSync() {
+  let stage: 'discord_guild' | 'discord_members' | 'website_api' = 'discord_guild';
   try {
     const guild = await client.guilds.fetch(guildId!);
+    stage = 'discord_members';
     const roster = await guild.members.fetch();
     const members = [...roster.values()].filter((member) => !member.user.bot).map((member) => ({
       discordId: member.id,
@@ -52,6 +54,7 @@ async function performMemberSync() {
     const syncId = randomUUID();
     const batchSize = 250;
     const batches = Array.from({ length: Math.max(1, Math.ceil(members.length / batchSize)) }, (_, index) => members.slice(index * batchSize, (index + 1) * batchSize));
+    stage = 'website_api';
     for (const [index, batch] of batches.entries()) {
       const response = await retryTransientRequest(() => fetch(`${appUrl}/api/public/discord/sync`, {
         method: 'POST',
@@ -65,10 +68,10 @@ async function performMemberSync() {
     lastFullSyncSucceeded = true;
     console.info(`Synced ${members.length} Discord members.`);
     return true;
-  } catch {
+  } catch (error) {
     lastFullSyncAt = new Date().toISOString();
     lastFullSyncSucceeded = false;
-    console.error({ code: 'BOT_FULL_SYNC_FAILED' });
+    console.error({ code: 'BOT_FULL_SYNC_FAILED', stage, ...botFailureDetails(error) });
     return false;
   }
 }
@@ -167,6 +170,7 @@ client.on('interactionCreate', async (interaction) => {
       signal: AbortSignal.timeout(90_000),
     });
     if (!response.ok) {
+      console.error({ code: 'BOT_CODE_API_REJECTED', status: response.status });
       const message = response.status === 429
         ? 'Новый код можно запросить раз в минуту.'
         : response.status === 403
